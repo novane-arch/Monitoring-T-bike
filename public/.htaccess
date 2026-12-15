@@ -1,0 +1,24 @@
+# ============================================================================
+#  REWRITE URL UNTUK APACHE — public/.htaccess
+# ============================================================================
+#  Agar URL bersih (mis. /api/list) tetap sampai ke index.php saat aplikasi
+#  dijalankan di Apache/XAMPP. Server bawaan PHP dan Railway tidak memerlukan
+#  berkas ini (mereka memakai index.php sebagai router script langsung).
+#
+#  Cara pakai di XAMPP:
+#    1. Letakkan folder proyek di htdocs (mis. C:\xampp\htdocs\ebike-monitor).
+#    2. Aktifkan mod_rewrite (secara bawaan sudah aktif di XAMPP).
+#    3. Buka http://localhost/ebike-monitor/public/
+# ============================================================================
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # Jangan tulis ulang berkas yang benar-benar ada (CSS, JS, gambar)...
+    RewriteCond %{REQUEST_FILENAME} !-f
+    # ...dan jangan tulis ulang folder yang ada.
+    RewriteCond %{REQUEST_FILENAME} !-d
+
+    # Kirim sisanya ke front controller.
+    RewriteRule ^ index.php [L]
+</IfModule>

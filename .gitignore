@@ -1,0 +1,10 @@
+# Berkas database SQLite lokal - jangan ikut ter-upload ke Git/Railway,
+# karena database dibuat ulang secara otomatis saat aplikasi pertama dijalankan.
+data/*.sqlite
+data/*.sqlite-wal
+data/*.sqlite-shm
+
+# Berkas sistem operasi
+.DS_Store
+Thumbs.db
+desktop.ini

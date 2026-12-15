@@ -1,0 +1,581 @@
+/* ============================================================================
+   PANTAU SEPEDA LISTRIK — assets/css/style.css
+   ============================================================================
+   Daftar isi:
+     1.  Token desain — tema TERANG (default) dan tema GELAP
+     2.  Reset & gaya dasar
+     3.  Elemen umum (tombol, pil status, chip, hint, bar progres)
+     4.  Header (topbar): logo, statistik, tombol tema
+     5.  Tata letak utama dua kolom
+     6.  Panel kiri: daftar unit
+     7.  Banner peringatan (BAHAYA / WASPADA)
+     8.  Kepala detail + kartu metrik (6 kartu)
+     9.  Grafik riwayat temperatur & daftar peringatan
+     10. Modal form data unit
+     11. Responsif (tablet & ponsel)
+     12. Aksesibilitas (fokus keyboard, animasi dikurangi)
+
+   TEMA TERANG / GELAP
+   -------------------
+   Seluruh warna dikelola lewat CSS variables pada :root (terang) dan
+   [data-theme="dark"] (gelap). Atribut data-theme dipasang pada tag <html>
+   oleh skrip kecil di <head> index.php, sehingga tema tersimpan di
+   localStorage langsung aktif tanpa berkedip. Tombol pengalihnya ada di
+   header (logika: assets/js/theme.js).
+   ========================================================================= */
+
+
+/* ============================================================================
+   1. TOKEN DESAIN
+   ========================================================================= */
+:root {
+  /* Permukaan & teks */
+  --bg:          #eef1f4;   /* latar halaman (abu sangat muda) */
+  --panel:       #ffffff;   /* latar kartu / panel */
+  --panel-soft:  #f6f8fa;   /* permukaan sekunder (hover, input) */
+  --ink:         #1a2230;   /* teks utama (biru-hitam) */
+  --muted:       #64748b;   /* teks sekunder */
+  --line:        #e4e9ef;   /* garis pemisah tipis */
+  --line-strong: #cfd7e0;   /* garis lebih tegas (tombol outline) */
+  --bar-track:   #e8edf2;   /* jalur bar progres */
+
+  /* Aksen utama (teal, seperti logo referensi) */
+  --accent:       #0e7490;
+  --accent-strong:#0b5c73;  /* versi lebih gelap untuk hover */
+  --accent-soft:  #e0f2f8;
+  --on-accent:    #ffffff;  /* teks di atas warna aksen */
+  --logo:         #0e7490;  /* kotak logo (tetap teal di semua tema) */
+
+  /* Warna status: normal (hijau), waspada (kuning), bahaya (merah) */
+  --ok:        #178a43;
+  --ok-soft:   #e0f2e6;
+  --warn:      #b45309;
+  --warn-soft: #fdf2d0;
+  --bad:       #c0392b;
+  --bad-soft:  #fbe4e4;
+
+  /* Bentuk & bayangan */
+  --r:   14px;   /* radius kartu besar */
+  --r-s: 9px;    /* radius kecil (input, tombol kecil) */
+  --shadow:      0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.07);
+  --shadow-lift: 0 4px 14px rgba(16,24,40,.10);
+
+  /* Fon utama (dimuat dari Google Fonts di index.php) */
+  --font: 'Nunito', ui-rounded, 'Segoe UI', system-ui, -apple-system, sans-serif;
+
+  /* Memberi tahu browser agar elemen bawaan (scrollbar, input) ikut tema */
+  color-scheme: light;
+}
+
+/* ----- Tema GELAP: aktif ketika <html data-theme="dark"> ----------------- */
+[data-theme="dark"] {
+  --bg:          #0d1420;
+  --panel:       #141d2e;
+  --panel-soft:  #1a2539;
+  --ink:         #e7edf5;
+  --muted:       #92a3b8;
+  --line:        #263650;
+  --line-strong: #3a4d6b;
+  --bar-track:   #283a52;
+
+  --accent:       #35c3dc;
+  --accent-strong:#5cd4e8;
+  --accent-soft:  rgba(53,195,220,.14);
+  --on-accent:    #062730;
+  --logo:         #1691b0;
+
+  /* Warna status versi lebih terang agar terbaca di latar gelap */
+  --ok:        #4ade80;
+  --ok-soft:   rgba(74,222,128,.13);
+  --warn:      #fbbf24;
+  --warn-soft: rgba(251,191,36,.13);
+  --bad:       #f37d72;
+  --bad-soft:  rgba(243,110,88,.13);
+
+  --shadow:      0 1px 2px rgba(0,0,0,.35);
+  --shadow-lift: 0 6px 18px rgba(0,0,0,.45);
+
+  color-scheme: dark;
+}
+
+/* ============================================================================
+   2. RESET & GAYA DASAR
+   ========================================================================= */
+* { box-sizing: border-box; }                    /* padding tidak melebarkan elemen */
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 16px/1.55 var(--font);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color .25s ease, color .25s ease;
+}
+
+h1, h2, h3 { margin: 0; font-weight: 800; letter-spacing: -.01em; }
+h1 { font-size: 1.4rem; }
+h2 { font-size: 1.05rem; }
+h3 { font-size: 1.05rem; }
+p  { margin: 0; }
+
+ul { list-style: none; margin: 0; padding: 0; }
+
+/* Tautan lompat pembuka layar: tersembunyi kecuali saat fokus keyboard */
+.skip {
+  position: absolute; left: -9999px; top: 8px;
+  background: var(--accent); color: var(--on-accent);
+  padding: 8px 14px; border-radius: var(--r-s); z-index: 100;
+}
+.skip:focus { left: 8px; }
+
+
+/* ============================================================================
+   3. ELEMEN UMUM
+   ========================================================================= */
+
+/* --- Tombol -------------------------------------------------------------- */
+.btn {
+  font: 700 .92rem var(--font);
+  color: var(--on-accent);
+  background: var(--accent);
+  border: 1px solid transparent;
+  border-radius: 999px;                     /* bentuk pil seperti referensi */
+  padding: 9px 18px;
+  cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.btn:hover  { background: var(--accent-strong); }
+.btn:active { transform: translateY(1px); }
+
+/* Varian outline */
+.btn.ghost {
+  background: transparent;
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.btn.ghost:hover { background: var(--accent-soft); }
+
+/* Varian merah (hapus / lepas ESP32) */
+.btn.danger {
+  background: transparent;
+  color: var(--bad);
+  border-color: var(--bad);
+}
+.btn.danger:hover { background: var(--bad-soft); }
+
+/* Ukuran kecil (mis. "Tambah unit") */
+.btn.sm { padding: 6px 13px; font-size: .85rem; }
+
+/* Tombol ikon saja (tutup modal) */
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 34px; height: 34px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+  background: transparent; color: var(--muted);
+  cursor: pointer;
+  transition: color .15s, border-color .15s, background-color .15s;
+}
+.icon-btn:hover { color: var(--ink); border-color: var(--ink); }
+
+/* --- Pil status (NORMAL / WASPADA / BAHAYA) ------------------------------ */
+/* Warna diambil dari variabel --st yang diset kelas status (lihat bawah).   */
+.pill {
+  display: inline-flex; align-items: center;
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: .68rem; font-weight: 800;
+  letter-spacing: .06em; text-transform: uppercase;
+  background: var(--st-soft, var(--panel-soft));
+  color: var(--st, var(--muted));
+  white-space: nowrap;
+}
+
+/* --- Kelas warna status ---------------------------------------------------
+   Dipasang ke elemen apa pun untuk mewarnainya sesuai status:
+   .st-ok (hijau)  .st-warn (kuning)  .st-bad (merah)                      */
+.st-ok   { --st: var(--ok);   --st-soft: var(--ok-soft);   }
+.st-warn { --st: var(--warn); --st-soft: var(--warn-soft); }
+.st-bad  { --st: var(--bad);  --st-soft: var(--bad-soft);  }
+
+/* --- Chip kecil (indeks kesehatan di samping judul unit) ------------------ */
+.chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: .8rem; font-weight: 800;
+  background: color-mix(in srgb, var(--c, var(--accent)) 12%, transparent);
+  color: var(--c, var(--accent));
+}
+
+/* --- Teks kecil abu-abu ---------------------------------------------------- */
+.hint { color: var(--muted); font-size: .82rem; line-height: 1.5; }
+
+/* --- Bar progres (di dalam kartu metrik) ----------------------------------- */
+.bar {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bar-track);
+  overflow: hidden;
+}
+.bar i {
+  display: block; height: 100%;
+  border-radius: inherit;
+  background: var(--st, var(--accent));
+  transition: width .4s ease;              /* animasi saat nilai berubah */
+}
+
+
+/* ============================================================================
+   4. HEADER (TOPBAR)
+   ========================================================================= */
+.topbar {
+  position: sticky; top: 0; z-index: 20;   /* tetap terlihat saat menggulir */
+  display: flex; flex-wrap: wrap; gap: 12px 24px;
+  align-items: center; justify-content: space-between;
+  padding: 14px 28px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  transition: background-color .25s ease, border-color .25s ease;
+}
+
+.brand { display: flex; align-items: center; gap: 14px; }
+
+/* Kotak logo teal membulat dengan ikon petir putih */
+.logo {
+  width: 46px; height: 46px;
+  border-radius: 12px;
+  background: var(--logo);
+  color: #fff;
+  display: grid; place-items: center;
+  box-shadow: var(--shadow);
+}
+
+.tagline { color: var(--muted); font-size: .82rem; margin-top: 1px; }
+
+.top-actions { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+
+/* Statistik ringkas: "4 unit · 1 waspada · 1 bahaya" */
+.stats { display: flex; gap: 18px; font-size: .95rem; color: var(--muted); }
+.stats span { white-space: nowrap; }
+.stats b { font-weight: 800; font-size: 1.05rem; margin-right: 3px; }
+.stats .c-ok   b { color: var(--ok); }
+.stats .c-warn b { color: var(--warn); }
+.stats .c-bad  b { color: var(--bad); }
+
+/* Tombol pengalih tema — ikon bulan/matahari bertukar otomatis lewat CSS */
+.theme-toggle { background: var(--panel); color: var(--ink); border-color: var(--line-strong); }
+.theme-toggle:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.ico-sun { display: none; }
+[data-theme="dark"] .ico-moon { display: none; }
+[data-theme="dark"] .ico-sun  { display: block; }
+
+
+/* ============================================================================
+   5. TATA LETAK UTAMA
+   ========================================================================= */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(290px, 350px) 1fr;  /* sidebar + konten */
+  gap: 20px;
+  padding: 22px 28px 32px;
+  max-width: 1480px;
+  margin-inline: auto;
+  align-items: start;
+}
+
+/* Panel dasar (kartu putih dengan bingkai tipis) */
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow);
+  transition: background-color .25s ease, border-color .25s ease;
+}
+
+
+/* ============================================================================
+   6. PANEL KIRI — DAFTAR UNIT
+   ========================================================================= */
+.fleet {
+  padding: 18px;
+  position: sticky;                 /* ikut terlihat saat halaman digulir */
+  top: 86px;
+}
+
+.fleet-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.unit-list { display: grid; gap: 14px; }
+
+/* Kartu satu unit di daftar kiri */
+.unit {
+  display: block; width: 100%;
+  text-align: left;
+  font: inherit; color: inherit;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--st, var(--muted));   /* strip warna status */
+  border-radius: 10px;
+  padding: 13px 15px 14px;
+  cursor: pointer;
+  transition: background-color .15s, border-color .15s, transform .15s;
+}
+.unit:hover { background: var(--panel-soft); }
+
+/* Unit yang sedang dipilih: latar senada warna statusnya */
+.unit[aria-current="true"] {
+  background: var(--st-soft);
+  border-color: var(--st);
+  box-shadow: var(--shadow-lift);
+}
+
+.u-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.u-name { font-weight: 800; font-size: .95rem; }
+.u-sum  { color: var(--muted); font-size: .82rem; margin-top: 6px; }
+
+
+/* ============================================================================
+   7. BANNER PERINGATAN
+   ========================================================================= */
+.banner {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 15px 18px;
+  border: 1.5px solid var(--st);
+  border-radius: var(--r);
+  background: var(--st-soft);
+  margin-bottom: 18px;
+}
+
+/* Lingkaran ikon seru di kiri banner */
+.banner .b-ico {
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  background: var(--st);
+  color: #fff;
+  display: grid; place-items: center;
+  font-weight: 900; font-size: 1.1rem;
+}
+
+.banner .b-title {
+  font-size: .86rem; font-weight: 800;
+  letter-spacing: .03em;
+  color: var(--st);
+}
+.banner .b-msg { font-size: .95rem; margin-top: 2px; }
+
+
+/* ============================================================================
+   8. KEPALA DETAIL & KARTU METRIK
+   ========================================================================= */
+.detail-head { margin: 2px 2px 16px; }
+.dh-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dh-row h2 { font-size: 1.45rem; }
+.dh-row #btnEdit { margin-left: auto; }   /* dorong tombol ke tepi kanan */
+.meta { color: var(--muted); font-size: .88rem; margin-top: 6px; }
+
+/* --- Kisi 6 kartu metrik --------------------------------------------------- */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+/* Satu kartu metrik */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 17px 19px 16px;
+  display: flex; flex-direction: column; gap: 11px;
+  transition: background-color .25s, border-color .25s;
+}
+
+/* Kartu BAHAYA: latar merah lembut + bingkai merah (seperti referensi) */
+.card.st-bad  { background: var(--bad-soft);  border-color: var(--bad); }
+
+/* Kartu WASPADA: tetap putih, hanya bingkai kuning tipis */
+.card.st-warn { border-color: color-mix(in srgb, var(--warn) 40%, var(--line)); }
+
+.m-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+.m-label { font-size: .9rem; font-weight: 700; color: var(--muted); }
+
+/* Nilai besar: angka tebal + satuan kecil + ikon seru bila tidak normal */
+.m-value {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 2.3rem; font-weight: 800; line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+.m-value small { font-size: 1rem; font-weight: 700; color: var(--muted); }
+
+/* Ikon lingkaran seru kecil di samping nilai */
+.m-ico {
+  width: 21px; height: 21px;
+  border-radius: 50%;
+  background: var(--st);
+  color: #fff;
+  display: inline-grid; place-items: center;
+  font-size: .78rem; font-weight: 900;
+  flex: none;
+}
+
+/* Catatan ambang (teks kecil 2 baris) lalu catatan status tebal */
+.m-range { color: var(--muted); font-size: .78rem; line-height: 1.5; }
+.m-note  { color: var(--st); font-weight: 800; font-size: .92rem; }
+
+
+/* ============================================================================
+   9. GRAFIK & DAFTAR PERINGATAN
+   ========================================================================= */
+.bottom {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;      /* grafik lebih lebar dari daftar */
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.chart-card, .warn-card { padding: 18px 20px; }
+
+/* Wadah kanvas: tinggi tetap, lebar mengikuti panel */
+.chart-wrap { position: relative; height: 300px; margin-top: 12px; }
+.chart-wrap canvas { width: 100%; height: 100%; display: block; }
+.chart-card .hint { margin-top: 10px; }
+
+/* Daftar "Peringatan & status" */
+.warn-list { display: grid; gap: 14px; margin-top: 12px; }
+
+.warn-item { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: start; }
+
+/* Lingkaran ikon: seru merah/kuning, centang hijau */
+.w-ico {
+  width: 30px; height: 30px;
+  border-radius: 50%;
+  background: var(--st);
+  color: #fff;
+  display: grid; place-items: center;
+  font-size: 15px; font-weight: 900;
+  margin-top: 1px;
+}
+.w-ico svg { width: 15px; height: 15px; }
+
+.w-title { font-weight: 800; font-size: .95rem; color: var(--st); }
+.w-detail { color: var(--muted); font-size: .84rem; margin-top: 2px; }
+
+
+/* ============================================================================
+   10. MODAL FORM DATA UNIT
+   ========================================================================= */
+/* Lapisan gelap di belakang kartu form */
+.modal {
+  position: fixed; inset: 0; z-index: 50;
+  display: grid; place-items: center;
+  background: rgba(9,14,24,.55);
+  backdrop-filter: blur(3px);
+  padding: 20px;
+}
+.modal[hidden] { display: none; }
+
+.modal-card {
+  width: min(640px, 100%);
+  max-height: calc(100vh - 40px);
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow-lift);
+  padding: 22px 24px;
+}
+
+.modal-head {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+/* Susunan form */
+.form { display: grid; gap: 12px; }
+.form label {
+  display: grid; gap: 5px;
+  font-size: .86rem; font-weight: 700; color: var(--muted);
+}
+
+/* Input teks & angka */
+input[type=text], input[type=number] {
+  font: 600 .95rem var(--font);
+  color: var(--ink);
+  background: var(--panel-soft);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-s);
+  padding: 8px 11px;
+  width: 100%;
+}
+input[type=text]:focus, input[type=number]:focus { border-color: var(--accent); }
+
+/* Slider */
+input[type=range] { width: 100%; accent-color: var(--accent); }
+output { color: var(--ink); font-weight: 800; }
+
+/* Kotak catatan "terkunci" */
+.lock {
+  padding: 9px 13px;
+  border-radius: var(--r-s);
+  border: 1px solid var(--accent);
+  background: var(--accent-soft);
+  font-size: .84rem;
+}
+
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.row3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+
+input:disabled { opacity: .55; cursor: not-allowed; }
+
+
+/* ============================================================================
+   11. RESPONSIF
+   ========================================================================= */
+
+/* Layar sedang: kartu metrik jadi 2 kolom, baris bawah menumpuk */
+@media (max-width: 1100px) {
+  .metrics { grid-template-columns: repeat(2, 1fr); }
+  .bottom  { grid-template-columns: 1fr; }
+}
+
+/* Layar sempit: sidebar pindah ke atas, kartu 1 kolom */
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; padding: 16px 16px 24px; }
+  .fleet  { position: static; }             /* sidebar tidak pernah menempel di ponsel */
+  .topbar { padding: 12px 16px; }
+  .stats  { gap: 12px; font-size: .88rem; }
+}
+
+@media (max-width: 620px) {
+  .metrics { grid-template-columns: 1fr; }
+  .row2, .row3 { grid-template-columns: 1fr; }
+  .m-value { font-size: 1.9rem; }
+  .top-actions { width: 100%; justify-content: space-between; }
+}
+
+
+/* ============================================================================
+   12. AKSESIBILITAS
+   ========================================================================= */
+
+/* Cincin fokus jelas untuk navigasi keyboard */
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Hormati preferensi pengguna yang mengurangi animasi */
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

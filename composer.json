@@ -1,0 +1,9 @@
+{
+    "name": "ebike/ebike-monitor",
+    "description": "Pantau Sepeda Listrik - dasbor telemetri armada sepeda listrik beserta halaman Riwayat & Laporan (export XLSX/CSV/PDF) di atas framework MVC mini (PHP + SQLite, tanpa dependensi)",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.0",
+        "ext-pdo_sqlite": "*"
+    }
+}
