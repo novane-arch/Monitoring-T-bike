@@ -17,6 +17,7 @@
 #include <Adafruit_INA219.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
+#include "secrets.h"  
 
 // =====================================================================
 //  KONFIGURASI
@@ -28,19 +29,19 @@
 //  1 = ESP32 membuat Wi-Fi sendiri (tanpa internet) -> hanya untuk server lokal.
 #define USE_SOFTAP 0
 
-// Isi dengan hotspot HP / router kamu (harus 2.4 GHz, bukan 5 GHz)
-const char* WIFI_SSID = "NAMA_HOTSPOT_HP";
-const char* WIFI_PASS = "PASSWORD_HOTSPOT";
+// Diisi lewat secrets.h (hotspot HP / router harus 2.4 GHz, bukan 5 GHz)
+const char* WIFI_SSID = SECRET_WIFI_SSID;
+const char* WIFI_PASS = SECRET_WIFI_PASS;
 
 // ---- Alamat server ---------------------------------------------------
 #if USE_SOFTAP
-const char* SERVER_URL = "http://192.168.4.2:8000/api/telemetry";
+const char* SERVER_URL = SECRET_SERVER_URL_LOCAL;
 #else
-const char* SERVER_URL = "https://monitoring-t-bike-production.up.railway.app/api/telemetry";
+const char* SERVER_URL = SECRET_SERVER_URL;
 #endif
 
-const char* API_KEY = "23126264dc9aabffde7979e3218fa31140ddb776ad3b7c1e";  // samakan dengan variable API_KEY di Railway
-const int   UNIT_ID = 5;          // ANGKA id unit di dasbor Railway, bukan nama
+const char* API_KEY = SECRET_API_KEY;   // samakan dengan variable API_KEY di Railway
+const int   UNIT_ID = SECRET_UNIT_ID;   // ANGKA id unit di dasbor Railway, bukan nama
 
 // ---- Sensor & perhitungan --------------------------------------------
 const int   ONEWIRE_PIN    = 4;   // DS18B20 data + resistor 4.7k ke 3.3V
