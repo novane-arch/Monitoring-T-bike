@@ -4,6 +4,11 @@ data/*.sqlite
 data/*.sqlite-wal
 data/*.sqlite-shm
 
+# Rahasia ESP32 (SSID, password Wi-Fi, API key) - JANGAN di-upload.
+# Gunakan secrets.example.h sebagai contoh isinya.
+esp32/esp32_ebike/secrets.h
+**/secrets.h
+
 # Berkas sistem operasi
 .DS_Store
 Thumbs.db
