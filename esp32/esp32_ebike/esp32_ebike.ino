@@ -1,4 +1,4 @@
-// ESP32 + INA219 + DS18B20 -> Pantau Sepeda Listrik
+// ESP32 + INA219 + DS18B20 -> Pantau Sepeda Listrik (versi Railway / HTTPS)
 // Library (Library Manager): Adafruit INA219, OneWire, DallasTemperature
 // Board: ESP32 Dev Module | Serial Monitor: 115200 baud
 //
@@ -10,6 +10,7 @@
 //   Kapasitas terpakai(Ah)   : Ah keluar sejak laporan terakhir (coulomb counting)
 //   Siklus            (kali) : total Ah keluar / kapasitas nominal (disimpan permanen)
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <Wire.h>
 #include <Preferences.h>
@@ -21,39 +22,35 @@
 //  KONFIGURASI
 // =====================================================================
 
-// ---- Pilih mode Wi-Fi ------------------------------------------------
-//  1 = ESP32 membuat Wi-Fi sendiri (Access Point). Laptop menyambung ke
-//      Wi-Fi ESP32 ini. Laptop TIDAK punya internet selama tersambung.
-//  0 = ESP32 menyambung ke Wi-Fi yang sudah ada (mis. hotspot laptop
-//      Windows "Mobile hotspot", atau router).
-#define USE_SOFTAP 1
+// ---- Mode Wi-Fi ------------------------------------------------------
+//  0 = ESP32 menyambung ke Wi-Fi yang punya internet (hotspot HP / router).
+//      WAJIB untuk Railway, karena server ada di internet.
+//  1 = ESP32 membuat Wi-Fi sendiri (tanpa internet) -> hanya untuk server lokal.
+#define USE_SOFTAP 0
 
-const char* WIFI_SSID = "MONITORING";
-const char* WIFI_PASS = "12345678";          // minimal 8 karakter
+// Isi dengan hotspot HP / router kamu (harus 2.4 GHz, bukan 5 GHz)
+const char* WIFI_SSID = "NAMA_HOTSPOT_HP";
+const char* WIFI_PASS = "PASSWORD_HOTSPOT";
 
-// ---- Alamat server (laptop) -----------------------------------------
-//  Mode AP (USE_SOFTAP 1)      : laptop biasanya mendapat 192.168.4.2
-//  Hotspot laptop Windows (0)  : laptop = 192.168.137.1
-//  Router / jaringan lain (0)  : IP laptop dari `ipconfig`
-//  VPS                         : "https://domainanda.com/api/telemetry"
+// ---- Alamat server ---------------------------------------------------
 #if USE_SOFTAP
 const char* SERVER_URL = "http://192.168.4.2:8000/api/telemetry";
 #else
-const char* SERVER_URL = "http://192.168.137.1:8000/api/telemetry";
+const char* SERVER_URL = "https://monitoring-t-bike-production.up.railway.app/api/telemetry";
 #endif
 
-const char* API_KEY = "23126264dc9aabffde7979e3218fa31140ddb776ad3b7c1e";  // samakan dengan config/app.php
-const int   UNIT_ID = 5;          // ANGKA id unit di dasbor (Test-1 = 5), bukan nama
+const char* API_KEY = "23126264dc9aabffde7979e3218fa31140ddb776ad3b7c1e";  // samakan dengan variable API_KEY di Railway
+const int   UNIT_ID = 5;          // ANGKA id unit di dasbor Railway, bukan nama
 
 // ---- Sensor & perhitungan --------------------------------------------
 const int   ONEWIRE_PIN    = 4;   // DS18B20 data + resistor 4.7k ke 3.3V
 const int   SERIES_CELLS   = 5;   // jumlah sel seri pack (untuk estimasi SoC)
 const int   DISCHARGE_SIGN = 1;   // ganti -1 jika arus discharge terbaca negatif
 const float ACTIVE_AMPS    = 0.5; // di atas arus ini dianggap sedang dipakai
-// Interval kirim ke dasbor (ms). 1000 = data tampil LIVE tiap ~1 detik.
-// Dasbor hanya menyimpan 1 titik riwayat per 5 detik (config/app.php ->
-// history_seconds), jadi interval pendek ini tidak membengkakkan database.
-const unsigned long SEND_MS = 1000;
+
+// Interval kirim ke dasbor (ms). HTTPS butuh handshake TLS ~1-2 detik,
+// jadi 5000 ms lebih aman. Dasbor menyimpan 1 titik riwayat per 5 detik.
+const unsigned long SEND_MS = 5000;
 
 // ---- Tambahan untuk daya / kapasitas / siklus ------------------------
 const float SHUNT_OHMS     = 0.1;   // modul INA219 standar = 0.1 ohm (maks ~3.2 A).
@@ -62,16 +59,10 @@ const float SHUNT_OHMS     = 0.1;   // modul INA219 standar = 0.1 ohm (maks ~3.2
 const float NOMINAL_AH     = 10.0;  // kapasitas nominal pack (sama dengan dasbor: 10 Ah)
 const float CURRENT_OFFSET = 0.0;   // koreksi arus (A) bila saat tanpa beban tidak tepat 0
 const bool  SEND_EXTRA     = false; // true = kirim juga field "power" dan "cycles".
-                                    // Biarkan false bila server tidak memakainya
-                                    // (daya & siklus dihitung dasbor dari data di atas).
 
 // ---- Pembulatan output -----------------------------------------------
 //  true  = tegangan, arus, daya, suhu, dan SoC dicetak & dikirim sebagai
-//          BILANGAN BULAT (mis. 0.92 V -> 1, 37.4 C -> 37).
-//  false = kembali ke desimal seperti semula.
-//  Hanya tampilan/kiriman yang dibulatkan; hitungan internal (coulomb
-//  counting, SoC, siklus) tetap memakai desimal penuh. Kapasitas (Ah)
-//  tetap desimal karena nilainya kecil (kalau dibulatkan selalu 0).
+//          BILANGAN BULAT. false = desimal.
 const bool  ROUND_OUTPUT   = true;
 
 // =====================================================================
@@ -120,13 +111,11 @@ void startWiFi() {
   bool ok = WiFi.softAP(WIFI_SSID, WIFI_PASS);
   Serial.println(ok ? "[WiFi] Access Point AKTIF" : "[WiFi] GAGAL membuat Access Point");
   Serial.print("[WiFi] SSID: ");       Serial.println(WIFI_SSID);
-  Serial.print("[WiFi] IP ESP32: ");   Serial.println(WiFi.softAPIP());   // 192.168.4.1
-  Serial.println("[WiFi] Sambungkan laptop ke Wi-Fi ini, lalu cek IP laptop dengan ipconfig.");
+  Serial.print("[WiFi] IP ESP32: ");   Serial.println(WiFi.softAPIP());
 }
 
 bool wifiReady() {
-  int n = WiFi.softAPgetStationNum();
-  if (n == 0) {
+  if (WiFi.softAPgetStationNum() == 0) {
     Serial.println("[WiFi] Belum ada perangkat yang tersambung ke AP");
     return false;
   }
@@ -197,8 +186,14 @@ void sendData() {
   body += "}";
 
   HTTPClient http;
-  http.setTimeout(2000);          // pendek: bila server mati, loop sensor tidak tertahan lama
-  http.begin(SERVER_URL);
+#if USE_SOFTAP
+  WiFiClient client;
+#else
+  WiFiClientSecure client;
+  client.setInsecure();           // lewati verifikasi sertifikat (HTTPS Railway)
+#endif
+  http.setTimeout(6000);          // handshake TLS butuh waktu lebih lama
+  http.begin(client, SERVER_URL);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("X-API-Key", API_KEY);
   int code = http.POST(body);
@@ -208,10 +203,10 @@ void sendData() {
     activeSec -= mins * 60;
     prefs.putFloat("totalAh", totalAh);   // simpan total Ah (siklus) ke flash
   } else if (code < 0) {
-    Serial.printf("[POST] Error: %s (cek SERVER_URL / IP laptop / firewall port 8000)\n",
+    Serial.printf("[POST] Error: %s (cek SERVER_URL / koneksi internet hotspot)\n",
                   HTTPClient::errorToString(code).c_str());
   } else if (code == 401) {
-    Serial.println("[POST] API key tidak sama dengan config/app.php");
+    Serial.println("[POST] API key tidak sama dengan variable API_KEY di Railway");
   } else if (code == 404) {
     Serial.println("[POST] UNIT_ID tidak ada di database dasbor");
   }
@@ -232,8 +227,6 @@ void setup() {
   Wire.begin(21, 22);                       // SDA=21, SCL=22
   inaOk = ina.begin();
   if (!inaOk) {
-    // Tidak menghentikan program: Wi-Fi & pengiriman tetap jalan agar
-    // koneksi ke server bisa dites. Nilai tegangan/arus akan 0.
     Serial.println("[INA219] TIDAK terdeteksi (cek SDA=21, SCL=22, VCC, GND). Data tegangan/arus = 0");
   } else {
     Serial.println("[INA219] OK");
