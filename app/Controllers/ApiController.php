@@ -87,7 +87,11 @@ class ApiController extends Controller
      */
     public function telemetry(Request $request): Response
     {
-        if (!hash_equals((string)App::config('api_key'), (string)$request->header('X-API-Key'))) {
+        $serverKey = (string)App::config('api_key');
+        $sentKey   = (string)$request->header('X-API-Key');
+
+        // Kunci belum diset di server (kosong) atau tidak cocok -> tolak.
+        if ($serverKey === '' || !hash_equals($serverKey, $sentKey)) {
             return Response::json(['error' => 'API key salah'], 401);
         }
 

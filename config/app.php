@@ -26,7 +26,7 @@ return [
      * agar laporannya diterima oleh rute POST /api/telemetry.
      * Contoh nilai aman: php -r "echo bin2hex(random_bytes(24));"
      */
-    'api_key'         => getenv('API_KEY') ?: '23126264dc9aabffde7979e3218fa31140ddb776ad3b7c1e',
+    'api_key'         => getenv('API_KEY') ?: '',
 
     /** Interval pembaruan otomatis dasbor (detik) — dipakai polling JavaScript. */
     'refresh_seconds' => 10,
